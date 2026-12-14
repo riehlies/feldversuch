@@ -1,0 +1,3 @@
+* two parallel plates 10 mm x 10 mm, gap 1 mm, in vacuum
+C plate.txt 1.0 0.0 0.0 0.0
+C plate.txt 1.0 0.0 0.0 0.001

@@ -1,0 +1,121 @@
+name: Wheels
+
+# Builds and tests every package on every platform.
+#
+# - push to main, pull requests, manual runs: all wheels, tested, kept as
+#   workflow artifacts
+# - release.yml calls this workflow and publishes the artifacts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wheels-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  wheels:
+    name: ${{ matrix.package }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [fastercap, elmer]
+        os:
+          - ubuntu-latest      # manylinux x86_64
+          - ubuntu-24.04-arm   # manylinux aarch64
+          - macos-latest       # arm64
+          - macos-15-intel     # x86_64
+          - windows-latest     # x64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Apply patches, collect licences
+        run: python tools/prepare.py ${{ matrix.package }}
+
+      # ── macOS ────────────────────────────────────────────────────────────
+      # Homebrew libraries are built for the runner's macOS version, so the
+      # wheels target that version as well.
+      - name: Toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          echo "MACOSX_DEPLOYMENT_TARGET=$(sw_vers -productVersion | cut -d. -f1).0" >> "$GITHUB_ENV"
+          if [ "${{ matrix.package }}" = fastercap ]; then
+            # Apple clang with Homebrew's libomp
+            brew install libomp
+            echo "OpenMP_ROOT=$(brew --prefix libomp)" >> "$GITHUB_ENV"
+          else
+            # GCC and gfortran from Homebrew for Elmer
+            brew install gcc openblas
+            v=$(ls "$(brew --prefix)/bin" | sed -n 's/^gfortran-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+            { echo "CC=gcc-$v"; echo "CXX=g++-$v"; echo "FC=gfortran-$v"
+              echo "CMAKE_PREFIX_PATH=$(brew --prefix openblas)"; } >> "$GITHUB_ENV"
+          fi
+
+      - name: wxBase (macOS)
+        if: runner.os == 'macOS' && matrix.package == 'fastercap'
+        run: |
+          bash tools/build_wxbase.sh "$RUNNER_TEMP/wxbase"
+          echo "$RUNNER_TEMP/wxbase/bin" >> "$GITHUB_PATH"
+
+      # ── Windows: MSYS2 UCRT64 (MinGW-w64 GCC and gfortran) ───────────────
+      - name: MSYS2 (Windows)
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: make
+          pacboy: >-
+            cc:p
+            fc:p
+            cmake:p
+            ninja:p
+            openblas:p
+
+      - name: Toolchain (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $m = "${{ steps.msys2.outputs.msys2-location }}"
+          # later lines win: the UCRT64 compilers before MSYS2's own tools
+          Add-Content $env:GITHUB_PATH "$m\usr\bin"
+          Add-Content $env:GITHUB_PATH "$m\ucrt64\bin"
+          Add-Content $env:GITHUB_ENV "CMAKE_GENERATOR=Ninja"
+          Add-Content $env:GITHUB_ENV "CC=gcc"
+          Add-Content $env:GITHUB_ENV "CXX=g++"
+          Add-Content $env:GITHUB_ENV "FC=gfortran"
+
+      - name: wxBase (Windows)
+        if: runner.os == 'Windows' && matrix.package == 'fastercap'
+        shell: msys2 {0}
+        run: |
+          prefix="$(cygpath -m "$RUNNER_TEMP")/wxbase"
+          bash tools/build_wxbase.sh "$prefix"
+          echo "CMAKE_ARGS=-DwxWidgets_CONFIG_EXECUTABLE=$prefix/bin/wx-config" >> "$GITHUB_ENV"
+
+      # ── build, repair, test ─────────────────────────────────────────────
+      - uses: pypa/cibuildwheel@v4.3.5
+        with:
+          package-dir: packages/${{ matrix.package }}
+          output-dir: wheelhouse
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.package }}-${{ matrix.os }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error

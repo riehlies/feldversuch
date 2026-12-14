@@ -1,0 +1,25 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 96962a0..2cf0840 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -32,11 +32,12 @@ endif()
+ #add_definitions(-DHAVE_CONFIG_H)
+ #
+ # List of options to pass to the compiler (note this is a CMake list. Do not enclose in ")
+-set(FASTFIELDSOLVERS_COMPILE_OPTIONS ${FASTFIELDSOLVERS_COMPILE_OPTIONS} -Wextra -Wall -fopenmp)
++set(FASTFIELDSOLVERS_COMPILE_OPTIONS ${FASTFIELDSOLVERS_COMPILE_OPTIONS} -Wextra -Wall)
++find_package(OpenMP REQUIRED)
+ # -fopenmp: use OpenMP pragmas
+ # -lm: link the math library
+ # -lstdc++: link the standard c++ library (needed for headless)
+-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fopenmp -lm -lstdc++")
++set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -lm -lstdc++")
+ # -s: strip all symbols from the executable
+ set(CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} -s")
+ 
+@@ -125,4 +126,4 @@ endif()
+ add_executable (FasterCap ${FastFieldSolvers_Sources} ${FasterCap_Sources})
+ # Specify compile options to use when compiling a given target.
+ target_compile_options(FasterCap PUBLIC ${FASTFIELDSOLVERS_COMPILE_OPTIONS})
+-target_link_libraries(FasterCap ${EXTRA_LIBS} ${WXWIDGETS_LIBS} ${EIGEN_LIBS})
++target_link_libraries(FasterCap ${EXTRA_LIBS} ${WXWIDGETS_LIBS} ${EIGEN_LIBS} OpenMP::OpenMP_CXX)

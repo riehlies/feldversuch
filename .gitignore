@@ -1,0 +1,9 @@
+# build trees and outputs
+build/
+dist/
+wheelhouse/
+site/
+*.egg-info/
+__pycache__/
+# copied from the upstream sources by tools/prepare.py at build time
+packages/*/LICENSES/

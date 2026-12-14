@@ -1,0 +1,62 @@
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "feldversuch-fastercap"
+# upstream version from upstream/FasterCap/History.txt; rebuilds of the same
+# upstream version count up as .postN
+version = "6.0.7"
+description = "FasterCap 2D/3D capacitance extraction (FastFieldSolvers) as a self-contained wheel"
+readme = "README.md"
+license = "LGPL-2.1-or-later"
+license-files = ["LICENSES/*"]
+requires-python = ">=3.9"
+authors = [{ name = "Feldversuch contributors" }]
+classifiers = [
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Homepage = "https://github.com/riehlies/feldversuch"
+Upstream = "https://github.com/ediloren/FasterCap"
+
+[project.scripts]
+fastercap = "feldversuch_fastercap:_main"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+# one wheel per platform for every Python 3 version: the package holds a
+# program, not a Python extension
+wheel.py-api = "py3"
+wheel.packages = ["src/feldversuch_fastercap"]
+build-dir = "build/{wheel_tag}"
+cmake.build-type = "Release"
+
+[tool.scikit-build.cmake.define]
+# upstream asks for CMake 2.8, which CMake 4 no longer accepts
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+
+# ── cibuildwheel ─────────────────────────────────────────────────────────────
+# Run from the repository root: cibuildwheel packages/fastercap
+# The workflow prepares macOS (GCC for OpenMP, wxBase) and Windows (MSYS2
+# UCRT64 toolchain, wxBase) before cibuildwheel; Linux builds in the
+# manylinux container, where before-all builds wxBase.
+[tool.cibuildwheel]
+build = "cp312-*"            # py3-none wheel: one build per platform
+skip = "*-musllinux_*"
+build-verbosity = 1
+test-command = "python {project}/tests/smoke.py fastercap"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+before-all = "bash {project}/tools/build_wxbase.sh /opt/wxbase"
+environment = { PATH = "/opt/wxbase/bin:$PATH" }
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = "python -m pip install wheel && python {project}/tools/bundle_dlls.py {wheel} {dest_dir}"

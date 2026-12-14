@@ -1,0 +1,12 @@
+[submodule "upstream/FasterCap"]
+	path = upstream/FasterCap
+	url = https://github.com/ediloren/FasterCap.git
+[submodule "upstream/elmerfem"]
+	path = upstream/elmerfem
+	url = https://github.com/ElmerCSC/elmerfem.git
+[submodule "upstream/LinAlgebra"]
+	path = upstream/LinAlgebra
+	url = https://github.com/ediloren/LinAlgebra.git
+[submodule "upstream/Geometry"]
+	path = upstream/Geometry
+	url = https://github.com/ediloren/Geometry.git

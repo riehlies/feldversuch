@@ -1,0 +1,74 @@
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "feldversuch-elmer"
+# upstream release tag release-26.2.1; rebuilds count up as .postN
+version = "26.2.1"
+description = "Elmer FEM solver (ElmerSolver, ElmerGrid; serial, no GUI) as a self-contained wheel"
+readme = "README.md"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+license-files = ["LICENSES/*"]
+requires-python = ">=3.9"
+authors = [{ name = "Feldversuch contributors" }]
+classifiers = [
+    "Topic :: Scientific/Engineering :: Physics",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+]
+
+[project.urls]
+Homepage = "https://github.com/riehlies/feldversuch"
+Upstream = "https://github.com/ElmerCSC/elmerfem"
+
+[project.scripts]
+ElmerSolver = "feldversuch_elmer:_solver_main"
+ElmerGrid = "feldversuch_elmer:_grid_main"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+wheel.py-api = "py3"
+wheel.packages = ["src/feldversuch_elmer"]
+# Elmer's own install tree (bin/, lib/elmersolver/, share/elmersolver/)
+# goes inside the Python package, where the wrappers find it
+wheel.install-dir = "feldversuch_elmer"
+cmake.source-dir = "../../upstream/elmerfem"
+cmake.build-type = "Release"
+build-dir = "build/{wheel_tag}"
+
+[tool.scikit-build.cmake.define]
+WITH_MPI = "OFF"
+WITH_ELMERGUI = "OFF"
+WITH_OpenMP = "ON"
+WITH_LUA = "OFF"
+WITH_Zoltan = "OFF"
+WITH_Mumps = "OFF"
+WITH_Hypre = "OFF"
+WITH_ElmerIce = "OFF"
+BLA_VENDOR = "OpenBLAS"
+# GCC 14 turned this warning into an error; Elmer's own CI passes the same
+CMAKE_C_FLAGS = "-Wno-error=incompatible-pointer-types"
+
+# ── cibuildwheel ─────────────────────────────────────────────────────────────
+# Run from the repository root: cibuildwheel packages/elmer
+# The workflow prepares macOS (Homebrew GCC/gfortran, OpenBLAS) and Windows
+# (MSYS2 UCRT64 gcc/gfortran/OpenBLAS) before cibuildwheel.
+[tool.cibuildwheel]
+build = "cp312-*"
+skip = "*-musllinux_*"
+build-verbosity = 1
+test-command = "python {project}/tests/smoke.py elmer"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+before-all = """
+dnf install -y epel-release &&
+(dnf config-manager --set-enabled powertools || dnf config-manager --set-enabled crb) &&
+dnf install -y openblas-devel
+"""
+
+[tool.cibuildwheel.windows]
+repair-wheel-command = "python -m pip install wheel && python {project}/tools/bundle_dlls.py {wheel} {dest_dir}"

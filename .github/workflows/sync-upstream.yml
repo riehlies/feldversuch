@@ -1,0 +1,57 @@
+name: Sync upstream
+
+# Once a week (and on demand): look for new upstream releases or commits,
+# move the submodules, and open or update the pull request "sync/upstream".
+# A pull request opened with the workflow token does not start other
+# workflows by itself, so the wheel build is started explicitly on the
+# branch; its result shows up as checks on the pull request.
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # Mondays 04:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Look for upstream changes
+        id: sync
+        run: |
+          python tools/sync_upstream.py --summary "$RUNNER_TEMP/pr-body.md"
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            cat "$RUNNER_TEMP/pr-body.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update the pull request
+        if: steps.sync.outputs.changed == 'true'
+        id: pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: sync/upstream
+          commit-message: "Sync upstream sources"
+          title: "Sync upstream sources"
+          body-path: ${{ runner.temp }}/pr-body.md
+          delete-branch: true
+
+      - name: Build the wheels on the pull request branch
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run wheels.yml --ref sync/upstream

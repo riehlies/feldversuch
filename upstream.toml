@@ -1,0 +1,60 @@
+# Upstream sources that Feldversuch packages.
+#
+# Each entry is a git submodule under upstream/. tools/sync_upstream.py reads
+# this file, looks for a newer upstream state according to `track`, and moves
+# the submodule and `ref` together. The weekly workflow
+# .github/workflows/sync-upstream.yml opens a pull request for every change,
+# and the wheel builds and tests run on that pull request before anything is
+# released.
+#
+#   track = "tags"    follow the highest tag that matches `tag_pattern`
+#                     (a Python regular expression, compared by version order)
+#   track = "branch"  follow the tip of `branch`
+#
+# `packages` names the wheels under packages/ that are built from the source,
+# so that a bump rebuilds exactly those.
+
+[sources.FasterCap]
+url = "https://github.com/ediloren/FasterCap.git"
+path = "upstream/FasterCap"
+track = "branch"            # upstream has no tags
+branch = "master"
+ref = "b42179a8fdd25ab42fe45527282b4a738d7e7f87"
+license = "LGPL-2.1-or-later"
+packages = ["fastercap"]
+
+[sources.LinAlgebra]
+url = "https://github.com/ediloren/LinAlgebra.git"
+path = "upstream/LinAlgebra"
+track = "branch"
+branch = "master"
+ref = "627132d70bfd7eadd727f930286938a5a01d9914"
+license = "LGPL-2.1-or-later"
+packages = ["fastercap"]
+
+[sources.Geometry]
+url = "https://github.com/ediloren/Geometry.git"
+path = "upstream/Geometry"
+track = "branch"
+branch = "master"
+ref = "de03ffebfd5013b96102bd60f71c8fe8b73870e2"
+license = "LGPL-2.1-or-later"
+packages = ["fastercap"]
+
+[sources.elmerfem]
+url = "https://github.com/ElmerCSC/elmerfem.git"
+path = "upstream/elmerfem"
+track = "tags"
+tag_pattern = '^release-(\d+)\.(\d+)(?:\.(\d+))?$'
+ref = "release-26.2.1"
+license = "GPL-2.0-or-later AND LGPL-2.1-or-later"
+packages = ["elmer"]
+
+# Not packaged here:
+#
+# - openEMS / CSXCAD: upstream publishes its own wheels on PyPI (CSXCAD
+#   0.8.0a1 since 2026-12-04, the name openEMS is reserved there). The
+#   feldversuch meta package depends on those instead of building its own.
+# - FastHenry2: parts of the source (src/fasthenry/induct.h, mulGlobal.h,
+#   src/zbuf) carry an M.I.T. notice that forbids distribution without
+#   written consent. No binaries until that is cleared.
